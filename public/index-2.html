@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>Hello, World!</title>
+	</head>
+	<body>
+		<h1 id="heading"></h1>
+		<p>This page comes from a static asset stored at `public/index.html` as configured in `wrangler.jsonc`.</p>
+		<table id="server-list">
+			<thead>
+				<tr>
+					<th>Name</th>
+					<th>Address</th>
+					<th>Region</th>
+					<th>Map</th>
+					<th>Players</th>
+					<th>Secure</th>
+					<th>Version</th>
+					<th>Tags</th>
+				</tr>
+			</thead>
+			<tbody id="servers-body">
+				<tr>
+					<td colspan="6">Loading servers...</td>
+				</tr>
+			</tbody>
+		</table>
+		<script>
+			const API_URL = '/data';
+
+			async function loadServers() {
+				const tbody = document.getElementById('servers-body');
+
+				try {
+					const response = await fetch(API_URL);
+					if (!response) throw new Error(`HTTP Error: ${response.status}`);
+
+					/** @type {{ response?: { servers?: Array<Record<string, any>> } }} */
+					const data = await response.json();
+					const servers = data?.response?.servers ?? [];
+					tbody.innerHTML = '';
+					if (servers.length === 0) {
+						const emptyRow = document.createElement('tr');
+						const cell = document.createElement('td');
+						cell.colSpan = 6;
+						cell.textContent = 'No servers found.';
+						emptyRow.appendChild(cell);
+						tbody.appendChild(emptyRow);
+						return;
+					}
+
+					const fragment = document.createDocumentFragment();
+
+					for (const server of servers) {
+						const tr = document.createElement('tr');
+
+						const cells = [
+							server.name,
+							server.addr,
+							mapRegion(server.region),
+							server.map,
+							`${server.players} / ${server.max_players}`,
+							server.secure ? 'Yes' : 'No',
+							server.version,
+							server.gametype,
+						];
+
+						for (const value of cells) {
+							const td = document.createElement('td');
+							td.textContent = String(value ?? '');
+							tr.appendChild(td);
+						}
+
+						fragment.appendChild(tr);
+					}
+
+					tbody.appendChild(fragment);
+				} catch (err) {
+					tbody.innerHTML = '';
+					const errRow = document.createElement('tr');
+					const cell = document.createElement('td');
+					cell.colSpan = 6;
+					cell.textContent = `Failed to load servers: ${err.message}`;
+					errRow.appendChild(cell);
+					tbody.appendChild(errRow);
+				}
+			}
+
+			loadServers();
+
+			function mapRegion(code) {
+				switch (code) {
+					case 24:
+						return 'Hong Kong';
+					case 5:
+						return 'Singapore';
+					case 19:
+						return 'Japan';
+					case 26:
+						return 'India East';
+					case 16:
+						return 'India West';
+					case 7:
+						return 'Australia';
+					case 6:
+						return 'Dubai';
+					case 8:
+						return 'Europe North';
+					case 1:
+						return 'US West';
+					case 11:
+						return 'South Africa';
+					case 22:
+						return 'US Southwest';
+					case 21:
+						return 'Spain';
+					case 2:
+						return 'US East';
+					case 14:
+						return 'Chile';
+					case 15:
+						return 'Peru';
+					default:
+						return 'Global';
+				}
+			}
+		</script>
+	</body>
+</html>
