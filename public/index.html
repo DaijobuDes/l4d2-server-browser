@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>L4D2 Valve Server browser</title>
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link
+			href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Onest:wght@400;500;600;700&display=swap"
+			rel="stylesheet"
+		/>
+		<style>
+			:root {
+				--bg: #e8ece7;
+				--surface: #f7f9f6;
+				--ink: #18211c;
+				--muted: #5b685f;
+				--line: #cbd3cb;
+				--accent: #0e5a6b;
+				--accent-tint: #d3e6ea;
+				--ok: #2e7d4f;
+				--ng: #ebd6d6;
+				--ok-tint: #d6ebdd;
+				--ng-tint: #ff0000;
+				--hover: #eef2ed;
+				--font: 'Onest', system-ui, -apple-system, 'Segoe UI', sans-serif;
+				--mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+			}
+			@media (prefers-color-scheme: dark) {
+				:root {
+					--bg: #141a17;
+					--surface: #1b231f;
+					--ink: #e6ece7;
+					--muted: #97a49b;
+					--line: #2d3832;
+					--accent: #6fc3d6;
+					--accent-tint: #1d3a42;
+					--ok: #6ccb91;
+					--ok-tint: #1e3a2a;
+					--hover: #212b26;
+				}
+			}
+
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				margin: 0;
+				padding: 2.5rem 1.25rem 3rem;
+				background: var(--bg);
+				color: var(--ink);
+				font: 400 0.95rem/1.5 var(--font);
+			}
+			main {
+				max-width: 95%;
+				margin: 0 auto;
+			}
+
+			h1 {
+				margin: 0;
+				font-size: clamp(2rem, 4vw, 2.75rem);
+				line-height: 1.05;
+				font-weight: 700;
+				letter-spacing: -0.03em;
+			}
+			.sub {
+				margin: 0.5rem 0 1.75rem;
+				color: var(--muted);
+			}
+
+			.toolbar {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: flex-end;
+				justify-content: space-between;
+				gap: 1rem 2rem;
+				margin-bottom: 1rem;
+			}
+			.toolbar[hidden],
+			.pager[hidden],
+			.filters[hidden] {
+				display: none;
+			}
+			.filters,
+			.pager {
+				display: flex;
+				flex-wrap: wrap;
+				align-items: flex-end;
+				gap: 0.75rem;
+			}
+			.pager {
+				align-items: center;
+			}
+
+			.field {
+				display: flex;
+				flex-direction: column;
+				gap: 0.25rem;
+				font-size: 0.8rem;
+				color: var(--muted);
+			}
+			select,
+			input[type='text'],
+			button {
+				font: inherit;
+				color: var(--ink);
+				background: var(--surface);
+				border: 1px solid var(--line);
+				border-radius: 8px;
+				padding: 0.45rem 0.7rem;
+			}
+			input[type='text'] {
+				width: min(100%, 17rem);
+			}
+			button {
+				cursor: pointer;
+			}
+			button:hover:not(:disabled) {
+				border-color: var(--accent);
+			}
+			button:disabled {
+				opacity: 0.4;
+				cursor: default;
+			}
+			:focus-visible {
+				outline: 2px solid var(--accent);
+				outline-offset: 2px;
+			}
+			#page-info {
+				color: var(--muted);
+				font-variant-numeric: tabular-nums;
+			}
+
+			.table-wrap {
+				overflow-x: auto;
+				background: var(--surface);
+				border: 1px solid var(--line);
+				border-radius: 12px;
+			}
+			table {
+				width: 100%;
+				border-collapse: collapse;
+			}
+			th,
+			td {
+				padding: 0.65rem 1rem;
+				text-align: left;
+				vertical-align: middle;
+				white-space: nowrap;
+			}
+			th {
+				color: var(--muted);
+				font-size: 0.8rem;
+				font-weight: 600;
+				border-bottom: 1px solid var(--line);
+			}
+			tbody tr + tr td {
+				border-top: 1px solid var(--line);
+			}
+			tbody tr:hover {
+				background: var(--hover);
+			}
+			td.msg {
+				padding: 2.5rem 1rem;
+				text-align: center;
+				color: var(--muted);
+			}
+
+			td.name {
+				max-width: 22rem;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				font-weight: 500;
+			}
+
+			.addr {
+				font-family: var(--mono);
+				font-size: 0.82rem;
+				padding: 0.15rem 0.45rem;
+				margin: -0.15rem -0.45rem;
+				background: transparent;
+				border-color: transparent;
+				border-radius: 6px;
+			}
+			.addr:hover {
+				background: var(--accent-tint);
+				border-color: transparent;
+			}
+			.addr.copied {
+				background: var(--ok-tint);
+				color: var(--ok);
+				font-family: var(--font);
+				font-weight: 600;
+				text-align: center;
+			}
+
+			td.players {
+				min-width: 7.5rem;
+				font-variant-numeric: tabular-nums;
+			}
+			.bar {
+				display: block;
+				height: 4px;
+				margin-top: 4px;
+				background: var(--line);
+				border-radius: 2px;
+				overflow: hidden;
+			}
+			.bar > span {
+				display: block;
+				height: 100%;
+				background: var(--accent);
+			}
+
+			.secure::before {
+				content: '';
+				display: inline-block;
+				width: 0.5rem;
+				height: 0.5rem;
+				margin-right: 0.45rem;
+				border-radius: 50%;
+				background: var(--line);
+			}
+			.secure.yes::before {
+				background: var(--ok);
+			}
+
+			.chip {
+				display: inline-block;
+				margin-right: 0.3rem;
+				padding: 0.05rem 0.5rem;
+				font-size: 0.78rem;
+				border-radius: 999px;
+				background: var(--accent-tint);
+				color: var(--accent);
+			}
+			.chip.ok {
+				background: var(--ok-tint);
+				color: var(--ok);
+			}
+			.chip.dim {
+				background: transparent;
+				color: var(--muted);
+				box-shadow: inset 0 0 0 1px var(--line);
+			}
+
+			.chip.ng {
+				background: var(--ng-tint);
+				color: var(--ng);
+			}
+
+			footer {
+				display: flex;
+				flex-wrap: wrap;
+				justify-content: space-between;
+				gap: 0.5rem 2rem;
+				margin-top: 1.75rem;
+				padding-top: 1rem;
+				border-top: 1px solid var(--line);
+				color: var(--muted);
+				font-size: 0.85rem;
+			}
+			footer p {
+				margin: 0;
+				max-width: 60ch;
+			}
+			footer a {
+				color: var(--accent);
+				text-underline-offset: 3px;
+			}
+
+			.links {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 0.5rem 1.25rem;
+			}
+
+			.sr-only {
+				position: absolute;
+				width: 1px;
+				height: 1px;
+				overflow: hidden;
+				clip: rect(0 0 0 0);
+				white-space: nowrap;
+			}
+
+			@media (prefers-reduced-motion: no-preference) {
+				.addr {
+					transition: background-color 0.15s;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<main>
+			<h1 id="heading">Left 4 Dead 2 Valve Server browser</h1>
+			<p class="sub">
+				Click an address to copy it and paste to console to connect to L4D2 Valve servers.<br />Data is cached for 2 minutes.
+			</p>
+
+			<div class="toolbar" id="toolbar" hidden>
+				<div class="filters" id="filters">
+					<label class="field">
+						Region
+						<select id="region-filter">
+							<option value="">All regions</option>
+						</select>
+					</label>
+					<label class="field">
+						Tags (use - to exclude)
+						<input id="tags-filter" type="text" value="-empty,-full" placeholder="e.g. coop, secure, -empty, realism, -full" />
+					</label>
+					<button id="clear-filters" type="button">Clear</button>
+				</div>
+
+				<div class="pager" id="pagination">
+					<label class="field">
+						Rows per page
+						<select id="page-size">
+							<option value="10">10</option>
+							<option value="20">20</option>
+							<option value="50" selected>50</option>
+							<option value="100">100</option>
+							<!-- If you see this, congrats. -->
+							<!-- You can edit this part here via inspect element to show less or more rows. -->
+							<!-- Edit the value on the options, just dont make your browser lag. -->
+						</select>
+					</label>
+					<button id="first-page" type="button" aria-label="First page">&laquo;</button>
+					<button id="prev-page" type="button">Prev</button>
+					<span id="page-info"></span>
+					<button id="next-page" type="button">Next</button>
+					<button id="last-page" type="button" aria-label="Last page">&raquo;</button>
+				</div>
+			</div>
+
+			<div class="table-wrap">
+				<table id="server-list">
+					<thead>
+						<tr>
+							<th>Name</th>
+							<th>Address</th>
+							<th>Region</th>
+							<th>Map</th>
+							<th>Players</th>
+							<th>Secure</th>
+							<th>Version</th>
+							<th>Tags</th>
+						</tr>
+					</thead>
+					<tbody id="servers-body">
+						<tr>
+							<td class="msg" colspan="8">Loading servers...</td>
+						</tr>
+					</tbody>
+				</table>
+			</div>
+			<div class="sr-only" id="live" aria-live="polite"></div>
+
+			<footer>
+				<p>This project is not affiliated with, endorsed by, or sponsored by Valve. All trademarks belong to their respective owners.</p>
+				<!-- <div class="links">
+					<a href="https://http.cat/404" target="_blank" rel="noopener noreferrer">View source on GitHub</a>
+					<a href="https://ko-fi.com/daijobudes" target="_blank" rel="noopener noreferrer">Donate</a>
+				</div> -->
+			</footer>
+		</main>
+		<script>
+			const API_URL = '/data';
+			const DEFAULT_PAGE_SIZE = 50;
+			const COLUMN_COUNT = 8;
+
+			const tbody = document.getElementById('servers-body');
+			const toolbar = document.getElementById('toolbar');
+			const pageSizeSelect = document.getElementById('page-size');
+			const firstBtn = document.getElementById('first-page');
+			const prevBtn = document.getElementById('prev-page');
+			const nextBtn = document.getElementById('next-page');
+			const lastBtn = document.getElementById('last-page');
+			const pageInfo = document.getElementById('page-info');
+			const regionSelect = document.getElementById('region-filter');
+			const tagsInput = document.getElementById('tags-filter');
+			const clearBtn = document.getElementById('clear-filters');
+			const live = document.getElementById('live');
+
+			/** @type {Array<Record<string, any>>} */
+			let allServers = [];
+			/** Servers after region/tag filters are applied */
+			let filteredServers = [];
+			let pageSize = DEFAULT_PAGE_SIZE;
+			let currentPage = 1;
+
+			function totalPages() {
+				return Math.max(1, Math.ceil(filteredServers.length / pageSize));
+			}
+
+			function showMessage(text) {
+				tbody.innerHTML = '';
+				const tr = document.createElement('tr');
+				const td = document.createElement('td');
+				td.className = 'msg';
+				td.colSpan = COLUMN_COUNT;
+				td.textContent = text;
+				tr.appendChild(td);
+				tbody.appendChild(tr);
+			}
+
+			function textCell(value, className) {
+				const td = document.createElement('td');
+				if (className) td.className = className;
+				td.textContent = String(value ?? '');
+				return td;
+			}
+
+			function buildRow(server) {
+				const tr = document.createElement('tr');
+
+				const name = textCell(server.name, 'name');
+				name.title = String(server.name ?? '');
+				tr.appendChild(name);
+
+				const addrTd = document.createElement('td');
+				const addrBtn = document.createElement('button');
+				addrBtn.type = 'button';
+				addrBtn.className = 'addr';
+				addrBtn.dataset.addr = String(server.addr ?? '');
+				addrBtn.textContent = addrBtn.dataset.addr;
+				addrBtn.title = 'Copy address';
+				addrTd.appendChild(addrBtn);
+				tr.appendChild(addrTd);
+
+				tr.appendChild(textCell(server._region));
+				tr.appendChild(textCell(server.map));
+
+				const playersTd = document.createElement('td');
+				playersTd.className = 'players';
+				const cur = Number(server.players) || 0;
+				const max = Number(server.max_players) || 0;
+				playersTd.append(`${server.players} / ${server.max_players}`);
+				const bar = document.createElement('span');
+				bar.className = 'bar';
+				const fill = document.createElement('span');
+				fill.style.width = max ? `${Math.min(100, (cur / max) * 100)}%` : '0%';
+				bar.appendChild(fill);
+				playersTd.appendChild(bar);
+				tr.appendChild(playersTd);
+
+				tr.appendChild(textCell(server.secure ? 'Yes' : 'No', `secure${server.secure ? ' yes' : ''}`));
+				tr.appendChild(textCell(server.version));
+
+				const tagsTd = document.createElement('td');
+				for (const tag of server._tags) {
+					const chip = document.createElement('span');
+					switch (tag) {
+						case 'secure':
+							chip.className = 'chip ok';
+							break;
+						case 'empty':
+							chip.className = 'chip dim';
+							break;
+						case 'full':
+							chip.className = 'chip ng';
+							break;
+						default:
+							chip.className = 'chip';
+							break;
+					}
+					chip.textContent = tag;
+					tagsTd.appendChild(chip);
+				}
+				tr.appendChild(tagsTd);
+
+				return tr;
+			}
+
+			function renderPage() {
+				if (filteredServers.length === 0) {
+					showMessage('No servers match these filters. Try removing a tag or choosing All regions.');
+					pageInfo.textContent = 'No results';
+					firstBtn.disabled = prevBtn.disabled = nextBtn.disabled = lastBtn.disabled = true;
+					return;
+				}
+
+				const pages = totalPages();
+				currentPage = Math.min(Math.max(1, currentPage), pages);
+
+				const start = (currentPage - 1) * pageSize;
+				const end = Math.min(start + pageSize, filteredServers.length);
+
+				tbody.innerHTML = '';
+				const fragment = document.createDocumentFragment();
+				for (const server of filteredServers.slice(start, end)) fragment.appendChild(buildRow(server));
+				tbody.appendChild(fragment);
+
+				pageInfo.textContent = `Page ${currentPage} of ${pages} (${start + 1}–${end} of ${filteredServers.length}${filteredServers.length !== allServers.length ? ` filtered, ${allServers.length} total` : ''})`;
+				firstBtn.disabled = prevBtn.disabled = currentPage === 1;
+				nextBtn.disabled = lastBtn.disabled = currentPage === pages;
+			}
+
+			function populateRegions() {
+				const regions = [...new Set(allServers.map((s) => s._region))].sort((a, b) => a.localeCompare(b));
+				for (const region of regions) {
+					const opt = document.createElement('option');
+					opt.value = region;
+					opt.textContent = region;
+					regionSelect.appendChild(opt);
+				}
+			}
+
+			function applyFilters() {
+				const region = regionSelect.value;
+				const terms = tagsInput.value
+					.toLowerCase()
+					.split(',')
+					.map((t) => t.trim())
+					.filter(Boolean);
+				const include = terms.filter((t) => !t.startsWith('-'));
+				const exclude = terms
+					.filter((t) => t.startsWith('-'))
+					.map((t) => t.slice(1).trim())
+					.filter(Boolean);
+
+				filteredServers = allServers.filter((s) => {
+					if (region && s._region !== region) return false;
+					if (!include.every((t) => s._tags.some((tag) => tag.includes(t)))) return false;
+					if (exclude.some((t) => s._tags.some((tag) => tag.includes(t)))) return false;
+					return true;
+				});
+				goToPage(1);
+			}
+
+			function goToPage(page) {
+				currentPage = page;
+				renderPage();
+			}
+
+			function fallbackCopy(text) {
+				const ta = document.createElement('textarea');
+				ta.value = text;
+				ta.style.position = 'fixed';
+				ta.style.opacity = '0';
+				document.body.appendChild(ta);
+				ta.select();
+				let ok = false;
+				try {
+					ok = document.execCommand('copy');
+				} catch {}
+				ta.remove();
+				return ok;
+			}
+
+			async function copyText(text) {
+				try {
+					await navigator.clipboard.writeText(text);
+					return true;
+				} catch {
+					return fallbackCopy(text);
+				}
+			}
+
+			// One delegated listener handles every address button, including re-rendered rows.
+			tbody.addEventListener('click', async (e) => {
+				const btn = e.target.closest('.addr');
+				if (!btn) return;
+
+				const ok = await copyText('connect ' + btn.dataset.addr);
+				btn.style.minWidth = `${btn.offsetWidth}px`;
+				btn.textContent = ok ? 'Copied' : 'Copy failed';
+				btn.classList.add('copied');
+				live.textContent = ok ? `Copied ${btn.dataset.addr}` : 'Copy failed';
+
+				clearTimeout(btn._t);
+				btn._t = setTimeout(() => {
+					btn.textContent = btn.dataset.addr;
+					btn.classList.remove('copied');
+					btn.style.minWidth = '';
+				}, 1200);
+			});
+
+			pageSizeSelect.addEventListener('change', () => {
+				pageSize = Number(pageSizeSelect.value);
+				goToPage(1);
+			});
+			let tagsDebounce;
+			regionSelect.addEventListener('change', applyFilters);
+			tagsInput.addEventListener('input', () => {
+				clearTimeout(tagsDebounce);
+				tagsDebounce = setTimeout(applyFilters, 200);
+			});
+			clearBtn.addEventListener('click', () => {
+				regionSelect.value = '';
+				tagsInput.value = '';
+				applyFilters();
+			});
+			firstBtn.addEventListener('click', () => goToPage(1));
+			prevBtn.addEventListener('click', () => goToPage(currentPage - 1));
+			nextBtn.addEventListener('click', () => goToPage(currentPage + 1));
+			lastBtn.addEventListener('click', () => goToPage(totalPages()));
+
+			async function loadServers() {
+				try {
+					// Reset state
+					filteredServers = [];
+					allServers = [];
+					const response = await fetch(API_URL);
+					if (!response.ok) throw new Error(`HTTP Error: ${response.status} ${response.statusText}`);
+
+					/** @type {{ response?: { servers?: Array<Record<string, any>> } }} */
+					const data = await response.json();
+					allServers = (data?.response?.servers ?? []).map((s) => {
+						const tags = String(s.gametype ?? '')
+							.toLowerCase()
+							.split(',')
+							.map((t) => t.trim())
+							.filter(Boolean);
+
+						if (s.max_players > 0 && s.players === s.max_players && !tags.includes('full')) {
+							tags.push('full');
+						}
+
+						return {
+							...s,
+							_region: mapRegion(s.region),
+							_tags: tags,
+						};
+					});
+					filteredServers = allServers;
+
+					if (allServers.length === 0) {
+						showMessage('No servers found.');
+						return;
+					}
+
+					pageSize = Number(pageSizeSelect.value) || DEFAULT_PAGE_SIZE;
+					toolbar.hidden = false;
+					populateRegions();
+					applyFilters(); // applies the default tags value on load
+				} catch (err) {
+					showMessage(`Failed to load servers: ${err.message}`);
+				}
+			}
+
+			loadServers();
+
+			function mapRegion(code) {
+				switch (code) {
+					case 24:
+						return 'Hong Kong';
+					case 5:
+						return 'Singapore';
+					case 19:
+						return 'Japan';
+					case 26:
+						return 'India East';
+					case 16:
+						return 'India West';
+					case 7:
+						return 'Australia';
+					case 6:
+						return 'Dubai';
+					case 8:
+						return 'Europe North';
+					case 1:
+						return 'US West';
+					case 11:
+						return 'South Africa';
+					case 22:
+						return 'US Southwest';
+					case 21:
+						return 'Spain';
+					case 2:
+						return 'US East';
+					case 14:
+						return 'Chile';
+					case 15:
+						return 'Peru';
+					default:
+						return 'Global';
+				}
+			}
+		</script>
+	</body>
+</html>
